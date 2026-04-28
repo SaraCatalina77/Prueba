@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memorama de Animales Marinos</title>
+    <style>
+        :root {
+            --bg-color: #006994;
+            --card-bg: #ffffff;
+            --card-back: #00b4d8;
+            --text-color: #333333;
+            --highlight: #90e0ef;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, var(--bg-color), #003049);
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            margin-bottom: 5px;
+            text-align: center;
+        }
+
+        p {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: var(--highlight);
+            text-align: center;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            perspective: 1000px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            max-width: 90vw;
+        }
+
+        .card {
+            width: 90px;
+            height: 120px;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .card-front {
+            background-color: var(--card-bg);
+            transform: rotateY(180deg);
+            color: var(--text-color);
+        }
+
+        .card-front img {
+            width: 70px;
+            height: 70px;
+            object-fit: cover;
+            border-radius: 8px;
+            margin-bottom: 5px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .card-front .name {
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-align: center;
+            text-transform: capitalize;
+        }
+
+        .card-back {
+            background: linear-gradient(135deg, var(--card-back), #0077b6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .card-back::after {
+            content: '🌊';
+        }
+
+        .celebration {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4rem;
+            font-weight: bold;
+            color: #ffb703;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            display: none;
+            z-index: 1000;
+            text-align: center;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popIn {
+            0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        button {
+            margin-top: 25px;
+            padding: 12px 24px;
+            font-size: 1.2rem;
+            background-color: #ffb703;
+            color: #023047;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            background-color: #fb8500;
+        }
+        
+        button:active {
+            transform: scale(0.95);
+        }
+
+        @media (min-width: 600px) {
+            .card {
+                width: 110px;
+                height: 150px;
+            }
+            .card-front img {
+                width: 90px;
+                height: 90px;
+                margin-bottom: 8px;
+            }
+            .card-front .name {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Aventura Submarina</h1>
+    <p>¡Encuentra las parejas de animales marinos!</p>
+
+    <div class="board" id="game-board"></div>
+
+    <button id="restart-btn" onclick="initGame()">Reiniciar Juego</button>
+    <div class="celebration" id="celebration">¡Ganaste! 🎉</div>
+
+    <script>
+        const animals = [
+            { id: 1, name: 'Delfín', img: 'images/dolphin.png' },
+            { id: 2, name: 'Ballena', img: 'images/whale.png' },
+            { id: 3, name: 'Tiburón', img: 'images/shark.png' },
+            { id: 4, name: 'Pulpo', img: 'images/octopus.png' },
+            { id: 5, name: 'Tortuga', img: 'images/turtle.png' },
+            { id: 6, name: 'Cangrejo', img: 'images/crab.png' }
+        ];
+
+        let cards = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let isLocked = false;
+        
+        const synth = window.speechSynthesis;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playBubbleSound() {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(400, audioCtx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(800, audioCtx.currentTime + 0.1);
+            
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playSuccessSound() {
+            if (!audioCtx) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(400, audioCtx.currentTime);
+            oscillator.frequency.linearRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+            oscillator.frequency.linearRampToValueAtTime(800, audioCtx.currentTime + 0.2);
+            
+            gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.3);
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function speakAnimalName(name) {
+            synth.cancel();
+            const utterance = new SpeechSynthesisUtterance(name);
+            utterance.lang = 'es-ES';
+            utterance.rate = 1.0;
+            utterance.pitch = 1.2;
+            synth.speak(utterance);
+        }
+
+        function initGame() {
+            const board = document.getElementById('game-board');
+            board.innerHTML = '';
+            document.getElementById('celebration').style.display = 'none';
+            matchedPairs = 0;
+            flippedCards = [];
+            isLocked = false;
+            
+            let gameAnimals = [...animals, ...animals];
+            gameAnimals.sort(() => Math.random() - 0.5);
+
+            gameAnimals.forEach((animal) => {
+                const cardElement = document.createElement('div');
+                cardElement.classList.add('card');
+                cardElement.dataset.id = animal.id;
+                cardElement.dataset.name = animal.name;
+                
+                cardElement.innerHTML = `
+                    <div class="card-face card-front">
+                        <img src="${animal.img}" alt="${animal.name}">
+                        <div class="name">${animal.name}</div>
+                    </div>
+                    <div class="card-face card-back"></div>
+                `;
+                
+                cardElement.addEventListener('click', () => {
+                    initAudio(); // Required to unlock audio on first interaction
+                    flipCard(cardElement, animal.name);
+                });
+                board.appendChild(cardElement);
+            });
+        }
+
+        function flipCard(card, animalName) {
+            if (isLocked) return;
+            if (card === flippedCards[0]) return;
+            if (card.classList.contains('flipped')) return;
+
+            card.classList.add('flipped');
+            playBubbleSound();
+            speakAnimalName(animalName);
+
+            flippedCards.push(card);
+
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            let isMatch = flippedCards[0].dataset.id === flippedCards[1].dataset.id;
+
+            if (isMatch) {
+                disableCards();
+            } else {
+                unflipCards();
+            }
+        }
+
+        function disableCards() {
+            setTimeout(() => {
+                playSuccessSound();
+                flippedCards = [];
+                matchedPairs++;
+                
+                if (matchedPairs === animals.length) {
+                    showWin();
+                }
+            }, 500);
+        }
+
+        function unflipCards() {
+            isLocked = true;
+            setTimeout(() => {
+                flippedCards[0].classList.remove('flipped');
+                flippedCards[1].classList.remove('flipped');
+                flippedCards = [];
+                isLocked = false;
+            }, 1000);
+        }
+        
+        function showWin() {
+            setTimeout(() => {
+                document.getElementById('celebration').style.display = 'block';
+                const utterance = new SpeechSynthesisUtterance("¡Felicidades, ganaste!");
+                utterance.lang = 'es-ES';
+                synth.speak(utterance);
+            }, 500);
+        }
+
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
